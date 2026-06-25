@@ -1,0 +1,421 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>gamebird 게임즈</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f19;
+            color: #ffffff;
+            overflow-x: hidden;
+        }
+
+        /* -----------------------------------------
+           1. HERO SECTION (Layered Architecture)
+        ----------------------------------------- */
+        .hero-section {
+            background-color: #000000;
+            perspective: 1000px;
+        }
+
+        /* 어두운 비네팅 덮개 (중심 투명 -> 외곽 어둠) */
+        .vignette-layer {
+            background: radial-gradient(circle at center, transparent 0%, transparent 20%, rgba(11, 15, 25, 0.95) 85%);
+        }
+
+        .logo-container {
+            transform-style: preserve-3d;
+            transition: transform 0.1s ease-out;
+            will-change: transform;
+        }
+
+        /* 이미지 마스크를 활용한 그라데이션 로고 스타일 */
+        .gamebird-logo-mask {
+            /* 이미지 가로/세로 크기 조절 (에셋 비율에 맞춰 적당히 가다듬으셔도 됩니다) */
+            width: 900px;
+            height: 260px;
+            margin: -300px auto 1.5rem auto;
+            /* 원래 글자에 흐르던 화려한 오렌지-핑크-블루 그라데이션을 배경으로 배치 */
+            background: linear-gradient(to bottom right, #fb923c, #ec4899, #3b82f6);
+            /* 지정해 주신 경로의 이미지를 알파 마스크로 사용 */
+            -webkit-mask-image: url('images/logo-mask.png');
+            mask-image: url('images/logo-mask.png');
+            -webkit-mask-size: contain;
+            mask-size: contain;
+            -webkit-mask-repeat: no-repeat;
+            mask-repeat: no-repeat;
+            -webkit-mask-position: center;
+            mask-position: center;
+            /* 글자가 아닐 때도 외곽선을 따라 네온 광원이 은은하게 번지는 드롭 섀도우 효과 */
+            filter: drop-shadow(0 0 25px rgba(59, 130, 246, 0.7));
+            /* 3D 마우스 틸트 깊이 레이어 적용 */
+            transform: translateZ(50px);
+        }
+
+        /* -----------------------------------------
+           2. GAME SECTION (16:9 Ratio & Infinite Marquee)
+        ----------------------------------------- */
+        .divider-line {
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.3), transparent);
+            position: relative;
+            z-index: 30;
+        }
+
+        .marquee-container {
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .marquee-fade-left {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 15vw;
+            height: 100%;
+            background: linear-gradient(to right, #070a10 20%, transparent 100%);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .marquee-fade-right {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 15vw;
+            height: 100%;
+            background: linear-gradient(to left, #070a10 20%, transparent 100%);
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .marquee-track {
+            display: flex;
+            width: max-content;
+            animation: scrollMarquee 30s linear infinite;
+            animation-play-state: paused;
+        }
+
+        .marquee-container:hover .marquee-track {
+            animation-play-state: running;
+        }
+
+        .grid-column {
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+            width: calc(50vw - 2rem);
+            padding: 0 1rem;
+        }
+
+        .game-card {
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            border-radius: 12px;
+            overflow: hidden;
+            background-color: #151d30;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            position: relative;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+            .game-card img {
+                width: 100%;
+                height: 100%;
+                object-fit: cover;
+                transition: transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+            }
+
+            .game-card:hover img {
+                transform: scale(1.04);
+            }
+
+        @keyframes scrollMarquee {
+            0% {
+                transform: translateX(0);
+            }
+
+            100% {
+                transform: translateX(calc(-150vw));
+            }
+        }
+
+        /* -----------------------------------------
+           3. CONTACT SECTION (True Brushed Metallic)
+        ----------------------------------------- */
+        .metallic-footer {
+            position: relative;
+            background: linear-gradient(135deg, #cfd4da 0%, #f1f3f6 20%, #9aa2ab 45%, #e1e4e8 60%, #7b828c 85%, #b8bfc7 100%);
+            border-top: 2px solid rgba(255, 255, 255, 0.9);
+            box-shadow: inset 0 2px 10px rgba(255, 255, 255, 0.8), 0 -10px 40px rgba(0, 0, 0, 0.2);
+            overflow: hidden;
+        }
+
+            .metallic-footer::before {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                background: repeating-linear-gradient(90deg, rgba(0, 0, 0, 0.03) 0px, rgba(0, 0, 0, 0.03) 1px, transparent 1px, transparent 3px);
+                opacity: 0.8;
+                pointer-events: none;
+            }
+
+        .engraved-text {
+            font-family: 'Orbitron', sans-serif;
+            color: #373e46;
+            text-shadow: 0px -1.5px 1px rgba(0, 0, 0, 0.65), 0px 1.5px 0.5px rgba(255, 255, 255, 0.95);
+        }
+
+        .engraved-icon-btn {
+            position: relative;
+            width: 3.5rem;
+            height: 3.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            filter: drop-shadow(0px 1.5px 0.5px rgba(255, 255, 255, 0.95));
+            transition: transform 0.2s ease;
+        }
+
+            .engraved-icon-btn:hover {
+                transform: scale(0.93);
+            }
+
+        .engraved-svg {
+            width: 2rem;
+            height: 2rem;
+            filter: drop-shadow(0px -1.5px 1px rgba(0, 0, 0, 0.65));
+            transition: filter 0.2s ease;
+        }
+
+        .engraved-icon-btn:hover .engraved-svg {
+            filter: drop-shadow(0px -2.5px 1.5px rgba(0, 0, 0, 0.8));
+        }
+
+        .engraved-path {
+            fill: #373e46;
+        }
+
+        /* 토스트 알림창 */
+        .toast-notification {
+            position: fixed;
+            bottom: 2rem;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background-color: #1f2937;
+            color: #ffffff;
+            padding: 0.75rem 2rem;
+            border-radius: 9999px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+            .toast-notification.show {
+                transform: translateX(-50%) translateY(0);
+                opacity: 1;
+            }
+    </style>
+</head>
+<body>
+
+    <section class="hero-section w-screen h-screen flex items-center justify-center overflow-hidden relative" id="hero">
+
+        <div id="animation-container" class="absolute inset-0 w-full h-full z-0"></div>
+
+        <div class="vignette-layer absolute inset-0 w-full h-full z-10 pointer-events-none"></div>
+
+        <div class="logo-container text-center select-none z-20 relative" id="logoContainer">
+            <div class="gamebird-logo-mask" id="gamebirdLogo"></div>
+            <p class="text-blue-400/60 tracking-widest text-sm uppercase" style="transform: translateZ(30px);">gamebird 게임즈</p>
+        </div>
+    </section>
+
+    <div class="divider-line"></div>
+
+    <section class="w-screen min-h-screen py-24 flex flex-col justify-center bg-[#070a10] overflow-hidden">
+        <div class="text-center mb-16">
+            <h2 class="font(['Orbitron']) text-3xl font-bold tracking-wide text-blue-400">PROJECTS</h2>
+            <p class="text-gray-500 text-sm mt-2">마우스를 올리면 개발 중인 프로젝트가 흐릅니다</p>
+        </div>
+
+        <div class="marquee-container py-4">
+            <div class="marquee-fade-left"></div>
+            <div class="marquee-fade-right"></div>
+            <div class="marquee-track" id="marqueeTrack"></div>
+        </div>
+    </section>
+
+    <div class="divider-line"></div>
+
+    <footer class="metallic-footer w-screen py-8 px-8 relative flex flex-col items-center justify-center">
+        <div class="max-w-6xl mx-auto flex flex-col items-center justify-center gap-4 relative z-20">
+            <h3 class="engraved-text text-lg font-black tracking-widest select-none">CONTACT US</h3>
+            <div class="text-gray-500 text-lg select-none" id="emailText" style="cursor: pointer; font-weight: 300;">
+                gamebirdworks@gmail.com
+            </div>
+            <div class="flex items-center justify-center gap-12" id="contactWrapper"></div>
+        </div>
+
+        <div class="absolute bottom-4 right-8 text-xs font-bold text-gray-600/70 tracking-wider select-none hidden md:block z-20">
+            &copy; 2026 gamebird. All rights reserved.
+        </div>
+        <div class="text-xs font-bold text-gray-600/70 tracking-wider mt-6 select-none md:hidden z-20">
+            &copy; 2026 gamebird. All rights reserved.
+        </div>
+    </footer>
+
+    <div class="toast-notification" id="toast">📢 아직 준비중 입니다.</div>
+    <div class="toast-notification" id="toastClip">클립보드로 복사되었습니다.</div>
+
+    <script>
+        /* =========================================
+           [기능 0] 외부 애니메이션 주입 (Fetch)
+        ========================================= */
+        fetch('awef.html')
+            .then(response => {
+                if (!response.ok) throw new Error('네트워크 응답이 정상이 아닙니다.');
+                return response.text();
+            })
+            .then(html => {
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(html, 'text/html');
+
+                // 1. awef.html 안의 캔버스를 뜯어와서 바닥층 레이어에 넣기
+                const canvas = doc.querySelector('canvas');
+                if (canvas) {
+                    canvas.style.position = 'absolute';
+                    canvas.style.top = '0';
+                    canvas.style.left = '0';
+                    canvas.style.width = '100%';
+                    canvas.style.height = '100%';
+                    document.getElementById('animation-container').appendChild(canvas);
+                }
+
+                // 2. awef.html 안의 자바스크립트를 뜯어와서 실행시키기
+                const scriptTag = doc.querySelector('script');
+                if (scriptTag) {
+                    const newScript = document.createElement('script');
+                    newScript.textContent = scriptTag.textContent;
+                    document.body.appendChild(newScript);
+                }
+            })
+            .catch(error => {
+                console.error('애니메이션 로드 실패:', error);
+                document.getElementById('animation-container').innerHTML =
+                    `<div class="text-blue-400/50 text-sm flex h-full items-center justify-center text-center px-4">
+                            [시스템 메시지] 애니메이션 모듈 로드 대기 중...<br>이 메시지가 계속 보인다면 VS Code의 'Live Server'로 실행해주세요.
+                        </div>`;
+            });
+
+
+        /* =========================================
+           기존 인터랙션 및 데이터
+        ========================================= */
+        const gameImages = [
+            'images/game1.png', 'images/game2.jpg', 'images/game3.jpg', 'images/game4.jpg'
+        ];
+
+        const contactData = [
+            {
+                name: 'Discord',
+                svgPath: 'M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.094 13.094 0 0 1-1.873-.894.077.077 0 0 1-.008-.128c.126-.093.252-.19.372-.287a.075.075 0 0 1 .077-.011c3.92 1.793 8.18 1.793 12.061 0a.073.073 0 0 1 .078.009c.12.099.246.195.373.289a.077.077 0 0 1-.006.127 12.298 12.298 0 0 1-1.873.894.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.03zM8.02 15.33c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.956-2.419 2.156-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.956 2.418-2.156 2.418zm7.975 0c-1.183 0-2.157-1.085-2.157-2.419 0-1.333.955-2.419 2.156-2.419 1.21 0 2.176 1.096 2.157 2.42 0 1.333-.946 2.418-2.156 2.418z',
+                url: ''
+            },
+            {
+                name: 'Youtube',
+                svgPath: 'M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z',
+                url: ''
+            }
+        ];
+
+        // Hero 3D 틸트
+        const hero = document.getElementById('hero');
+        const logoContainer = document.getElementById('logoContainer');
+
+        hero.addEventListener('mousemove', (e) => {
+            const { clientX: mouseX, clientY: mouseY } = e;
+            const { innerWidth: width, innerHeight: height } = window;
+            const xRel = (mouseX / width) - 0.5;
+            const yRel = (mouseY / height) - 0.5;
+            const maxRotation = 12;
+            const moveX = xRel * 25;
+            const moveY = yRel * 25;
+
+            logoContainer.style.transform = `translateX(${moveX}px) translateY(${moveY}px) rotateX(${-yRel * maxRotation}deg) rotateY(${xRel * maxRotation}deg)`;
+        });
+
+        hero.addEventListener('mouseleave', () => {
+            logoContainer.style.transform = 'translateX(0px) translateY(0px) rotateX(0deg) rotateY(0deg)';
+        });
+
+        // 16:9 그리드 무한 루프
+        const track = document.getElementById('marqueeTrack');
+        function buildMarquee() {
+            let columnsHTML = '';
+            for (let i = 0; i < gameImages.length; i += 2) {
+                columnsHTML += `
+                        <div class="grid-column">
+                            <div class="game-card"><img src="${gameImages[i]}" onerror="this.style.display='none';"></div>
+                            <div class="game-card"><img src="${gameImages[i + 1] || gameImages[0]}" onerror="this.style.display='none';"></div>
+                        </div>
+                    `;
+            }
+            track.innerHTML = columnsHTML + columnsHTML + columnsHTML;
+        }
+        buildMarquee();
+
+        // Contact 버튼 기능
+        const contactWrapper = document.getElementById('contactWrapper');
+        const toast = document.getElementById('toast');
+        const toastClip = document.getElementById('toastClip');
+        const myEmail = document.getElementById('emailText');
+        let toastTimeout;
+
+        myEmail.addEventListener('click', () => {
+            navigator.clipboard.writeText("gamebirdworks@gmail.com").then(() => { showToastClip(); });
+        });
+
+        function showToast() {
+            clearTimeout(toastTimeout);
+            toast.classList.add('show');
+            toastTimeout = setTimeout(() => { toast.classList.remove('show'); }, 2000);
+        }
+
+        function showToastClip() {
+            clearTimeout(toastTimeout);
+            toastClip.classList.add('show');
+            toastTimeout = setTimeout(() => { toastClip.classList.remove('show'); }, 2000);
+        }
+
+        function handleContactClick(url) {
+            if (!url || url.trim() === '') showToast();
+            else window.open(url, '_blank');
+        }
+
+        function buildContactButtons() {
+            contactWrapper.innerHTML = contactData.map(item => `
+                    <div onclick="handleContactClick('${item.url}')" class="engraved-icon-btn" title="${item.name}">
+                        <svg viewBox="0 0 24 24" class="engraved-svg">
+                            <path class="engraved-path" d="${item.svgPath}"></path>
+                        </svg>
+                    </div>
+                `).join('');
+        }
+        buildContactButtons();
+    </script>
+</body>
+</html>

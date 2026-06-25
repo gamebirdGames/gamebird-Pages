@@ -1,0 +1,277 @@
+﻿<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Perfect Isometric Window Cubes</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body, html {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000000;
+            font-family: sans-serif;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="gridCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('gridCanvas');
+        const ctx = canvas.getContext('2d');
+
+        let mouse = { x: -1000, y: -1000 };
+
+        const maxInfluence = 100;
+        const targetHeight = 30;
+
+        // --- 큐브 및 배치 설정 ---
+        const size = 64;        // 큐브 크기
+        const gap = 12;         // 큐브 사이의 간격
+        const rows = 10;         // 세로 8줄 고정
+
+        // [수정됨] 가로 개수(cols)를 자동으로 채울지, 수동으로 정할지 선택
+        const autoFitWindow = false; // true: 창 크기에 맞춤, false: 아래의 cols 값 사용
+        let cols = 15;              // autoFitWindow가 false일 때 적용되는 가로 개수
+
+        let cubes = [];
+
+        // 그리드 초기화 및 재계산 함수
+        function initGrid() {
+            if (autoFitWindow) {
+                // 창 크기에 맞춰 넉넉하게 가로 개수 자동 계산
+                const stepX = size + gap;
+                cols = Math.ceil(canvas.width / (stepX * 2)) + 4;
+            }
+
+            let newCubes = [];
+            // 화면 왼쪽 끝에서부터 시작하기 위한 오프셋 설정
+            const startCol = autoFitWindow ? -2 : 0;
+
+            for (let r = 0; r < rows; r++) {
+                for (let c = startCol; c < cols; c++) {
+                    // 창 크기가 변해도 진행 중인 애니메이션(progress)을 기억하도록 처리
+                    let existing = cubes.find(cb => cb.r === r && cb.c === c);
+                    newCubes.push({
+                        r: r,
+                        c: c,
+                        progress: existing ? existing.progress : 0
+                    });
+                }
+            }
+            cubes = newCubes;
+        }
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initGrid();
+        }
+        window.addEventListener('resize', resize);
+        resize(); // 첫 실행
+
+        window.addEventListener('mousemove', (e) => {
+            //mouse.x = e.clientX;
+            //mouse.y = e.clientY;
+            const rect = canvas.getBoundingClientRect();
+
+            // 마우스 스크린 좌표에서 캔버스의 현재 오프셋 위치를 빼서 '로컬 좌표'로 변환합니다.
+            mouse.x = e.clientX - rect.left;
+            mouse.y = e.clientY - rect.top;
+        });
+
+        window.addEventListener('mouseleave', () => {
+            mouse.x = -1000;
+            mouse.y = -1000;
+        });
+
+        // [수정됨] 완벽한 아이소메트릭 비율(2:1)을 유지하는 지그재그(벽돌) 배치 수학
+        function toPerfectIsometric(c, r) {
+            const stepX = size + gap;
+            const stepY = (size + gap) * 0.5; // 정확히 2:1 각도 유지
+
+            return {
+                x: c * (stepX * 2) + (r % 2) * stepX,
+                y: r * stepY
+            };
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // 그리드를 화면 좌측 하단 부근으로 배치 (수동 모드일 때는 중앙 정렬)
+            const gridWidth = cols * (size * 2 + gap);
+            const startX = autoFitWindow ? -size : (canvas.width - gridWidth) / 2;
+            const startY = canvas.height / 2 - (rows * (size * 0.5)) / 2 +250;
+
+            // 회전하는 색상판의 기준축
+            const rotCenterX = canvas.width / 2 - 250;
+            const rotCenterY = startY + 400;
+
+            const timeAngle = Date.now() * 0.020;
+            const colorSpread = 0.1;
+
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            // 뒷줄(r이 작은 값)부터 그려야 큐브가 겹칠 때 자연스럽습니다.
+            for (let i = 0; i < cubes.length; i++) {
+                let cube = cubes[i];
+
+                const iso = toPerfectIsometric(cube.c, cube.r);
+                const drawX = startX + iso.x;
+                const drawY = startY + iso.y;
+
+                const dx = mouse.x - drawX;
+                const dy = mouse.y - drawY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                let targetProgress = (distance < maxInfluence) ? 1 : 0;
+
+                if (targetProgress === 1) {
+                    cube.progress += (targetProgress - cube.progress) * 0.07;
+                } else {
+                    cube.progress += (targetProgress - cube.progress) * 0.1;
+                }
+                let p = cube.progress;
+
+                const angleFromCenter = Math.atan2(drawY - rotCenterY, drawX - rotCenterX);
+                let hue = ((angleFromCenter * (180 / Math.PI)) * colorSpread - timeAngle) % 360;
+                if (hue < 0) hue += 360;
+
+                // 특정 큐브 색상 고정 (예: 세로 3번째, 가로 5번째)
+                let neonColor = `hsl(${hue}, 85%, 60%)`;
+                const isYellowPoint = (cube.r === 4 && cube.c === 4);
+                if (isYellowPoint) {
+                    neonColor = '#ffdf00';
+                }
+
+                let lineRatio = 0;
+                let h = 0;
+
+                if (p < 0.4) {
+                    lineRatio = p / 0.4;
+                } else {
+                    lineRatio = 1;
+                    h = ((p - 0.4) / 0.6) * targetHeight;
+                }
+
+                const p1 = { x: 0, y: -size * 0.5 };
+                const p2 = { x: size, y: 0 };
+                const p3 = { x: 0, y: size * 0.5 };
+                const p4 = { x: -size, y: 0 };
+
+                ctx.save();
+                ctx.translate(drawX, drawY);
+
+                // 바닥 네온 장판
+                if (h > 0.5) {
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+                    ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
+                    ctx.closePath();
+
+                    if (isYellowPoint) {
+                        ctx.fillStyle = `rgba(255, 223, 0, ${h / targetHeight * 0.4})`;
+                    } else {
+                        ctx.fillStyle = `hsla(${hue}, 90%, 55%, ${h / targetHeight * 0.35})`;
+                    }
+                    ctx.fill();
+                }
+
+                // 큐브 벽면
+                if (h > 0.5) {
+                    ctx.lineWidth = 1;
+
+                    ctx.beginPath();
+                    ctx.moveTo(p4.x, p4.y); ctx.lineTo(p3.x, p3.y);
+                    ctx.lineTo(p3.x, p3.y - h); ctx.lineTo(p4.x, p4.y - h);
+                    ctx.closePath();
+                    ctx.fillStyle = '#050505';
+                    ctx.fill();
+                    ctx.strokeStyle = isYellowPoint ? 'rgba(255, 223, 0, 0.5)' : `hsla(${hue}, 80%, 40%, 0.5)`;
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(p3.x, p3.y); ctx.lineTo(p2.x, p2.y);
+                    ctx.lineTo(p2.x, p2.y - h); ctx.lineTo(p3.x, p3.y - h);
+                    ctx.closePath();
+                    ctx.fillStyle = '#0a0a0a';
+                    ctx.fill();
+                    ctx.stroke();
+                }
+
+                ctx.translate(0, -h);
+
+                // 윗면 및 선 애니메이션
+                if (lineRatio >= 1) {
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+                    ctx.lineTo(p3.x, p3.y); ctx.lineTo(p4.x, p4.y);
+                    ctx.closePath();
+
+                    ctx.fillStyle = '#000000';
+                    ctx.fill();
+
+                    ctx.strokeStyle = neonColor;
+                    ctx.lineWidth = h > 5 ? 2 : 1.2;
+                    ctx.shadowBlur = h > 5 ? 15 : 3;
+                    ctx.shadowColor = neonColor;
+                    ctx.stroke();
+                } else if (lineRatio > 0) {
+                    ctx.strokeStyle = neonColor;
+                    ctx.lineWidth = 1.2;
+                    ctx.shadowBlur = 3;
+                    ctx.shadowColor = neonColor;
+
+                    ctx.beginPath();
+                    ctx.moveTo(p1.x, p1.y); ctx.lineTo(p1.x + (p2.x - p1.x) * lineRatio, p1.y + (p2.y - p1.y) * lineRatio);
+                    ctx.moveTo(p2.x, p2.y); ctx.lineTo(p2.x + (p3.x - p2.x) * lineRatio, p2.y + (p3.y - p2.y) * lineRatio);
+                    ctx.moveTo(p3.x, p3.y); ctx.lineTo(p3.x + (p4.x - p3.x) * lineRatio, p3.y + (p4.y - p3.y) * lineRatio);
+                    ctx.moveTo(p4.x, p4.y); ctx.lineTo(p4.x + (p1.x - p4.x) * lineRatio, p4.y + (p1.y - p4.y) * lineRatio);
+                    ctx.stroke();
+                }
+
+                // 모서리 4개 노드(점)
+                ctx.fillStyle = neonColor;
+                ctx.shadowBlur = 8;
+                ctx.shadowColor = neonColor;
+
+                const drawDot = (point) => {
+                    ctx.beginPath();
+                    ctx.arc(point.x, point.y, 1.4, 0, Math.PI * 2);
+                    ctx.fill();
+                };
+
+                drawDot(p1);
+                drawDot(p2);
+                drawDot(p3);
+                drawDot(p4);
+
+                ctx.restore();
+            }
+
+            requestAnimationFrame(draw);
+        }
+
+        draw();
+    </script>
+</body>
+</html>
