@@ -157,10 +157,19 @@
                 if (hue < 0) hue += 360;
 
                 // 특정 큐브 색상 고정 (예: 세로 3번째, 가로 5번째)
+                // 1. 세로(rows)의 중간 인덱스 계산 (10줄이면 index 5)
+                const centerRow = Math.floor(rows / 2);
+
+                // 2. 가로(cols)의 중간 인덱스 계산 
+                // autoFitWindow가 true일 때는 시작 열이 -2이므로 이를 반영하여 중간을 찾습니다.
+                const startCol = autoFitWindow ? -2 : 0;
+                const centerCol = Math.floor((startCol + cols) / 2);
+
                 let neonColor = `hsl(${hue}, 85%, 60%)`;
-                const isYellowPoint = (cube.r === 4 && cube.c === 4);
+                const isYellowPoint = (cube.r === centerRow -1 && cube.c === centerCol);
                 if (isYellowPoint) {
-                    neonColor = '#ffdf00';
+                    let complementaryHue = (hue + 180) % 360;
+                    neonColor = `hsl(${complementaryHue}, 100%, 60%)`;
                 }
 
                 let lineRatio = 0;
@@ -171,6 +180,23 @@
                 } else {
                     lineRatio = 1;
                     h = ((p - 0.4) / 0.6) * targetHeight;
+                }
+
+                // 큐브 높이 계산이 끝난 직후, 현재 큐브가 노란색 큐브인지 확인합니다.
+                if (isYellowPoint) {
+                    // 큐브가 80% 이상 솟아올랐으면 true (등장 신호), 아니면 false (숨김 신호)
+                    const isUp = (h > targetHeight * 0.8);
+
+                    // 메인 페이지(index.html)로 보낼 좌표와 상태 데이터 꾸러미 생성
+                    const event = new CustomEvent('yellowCubeSync', {
+                        detail: {
+                            isUp: isUp,
+                            x: drawX,
+                            y: drawY - h // 큐브 윗면의 실제 스크린 Y 좌표
+                        }
+                    });
+                    // 신호탄 발사!
+                    window.dispatchEvent(event);
                 }
 
                 const p1 = { x: 0, y: -size * 0.5 };
